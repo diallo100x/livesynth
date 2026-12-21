@@ -45,7 +45,10 @@ def _worker(model_dir: str | None, jobs, results) -> None:
             return
         job_id, slot, kind, payload, label, align = job
         try:
-            if kind == "audio":
+            if kind == "youtube":
+                from livesynth.youtube import reference
+                e = enc.embed_audio(*reference(*payload))
+            elif kind == "audio":
                 e = enc.embed_audio(payload)
             else:
                 e = enc.embed_text(payload, align=align)
@@ -71,6 +74,13 @@ class EmbedderProcess:
     def submit_audio(self, slot: int, path: str, label: str) -> int:
         i = next(self._ids)
         self._jobs.put((i, slot, "audio", path, label, None))
+        return i
+
+    def submit_youtube(self, slot: int, url: str, start: float) -> int:
+        from livesynth.youtube import video_id
+        label = f"YouTube · {video_id(url)} · {start:g}s"
+        i = next(self._ids)
+        self._jobs.put((i, slot, "youtube", (url, start), label, None))
         return i
 
     def submit_text(self, slot: int, prompt: str, align: str = "none") -> int:

@@ -22,7 +22,7 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QProgressBar, QPushButton, QSlider,
-    QVBoxLayout, QWidget,
+    QVBoxLayout, QWidget, QInputDialog, QMessageBox,
 )
 
 from livesynth.live.embedder import EmbedderProcess
@@ -151,9 +151,26 @@ class TimbreSlot(QFrame):
         lay.addWidget(audio_btn, 1, 2)
         lay.addWidget(self.prompt, 2, 0, 1, 3)
         lay.addWidget(self.align, 2, 3)
-        hint = QLabel("drop an audio file here")
-        hint.setObjectName("muted")
-        lay.addWidget(hint, 1, 3)
+        youtube = QPushButton("YouTube…")
+        youtube.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        youtube.clicked.connect(self._youtube)
+        lay.addWidget(youtube, 1, 3)
+        audio_btn.setToolTip("Select an audio file or drop it here")
+
+    def _youtube(self) -> None:
+        url, ok = QInputDialog.getText(self, "Import reference", "YouTube video URL")
+        if not ok or not url.strip():
+            return
+        start, ok = QInputDialog.getDouble(self, "Select clip", "Start of 10-second clip (seconds)",
+                                          0, 0, 604800, 2)
+        if ok:
+            try:
+                job = self.win.embedder.submit_youtube(self.slot, url, start)
+            except ValueError as exc:
+                QMessageBox.warning(self, "Invalid link", str(exc))
+                return
+            self.name.setText("Importing YouTube clip…")
+            self.win._pending[job] = "audio"
 
     def fill_presets(self, names: list[str]) -> None:
         self.preset.clear()
@@ -251,6 +268,12 @@ class MainWindow(QMainWindow):
         panic.clicked.connect(self._panic)
         ph.addWidget(self.auto)
         ph.addStretch(1)
+        self.export = QPushButton("Export SFZ / SF2…")
+        self.export.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.export.clicked.connect(self._export)
+        self.export_progress.connect(self.export.setText)
+        self.export_done.connect(self._export_finished)
+        ph.addWidget(self.export)
         ph.addWidget(panic)
         v.addWidget(perf)
 
@@ -293,6 +316,50 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self._tick)
         self.timer.start(40)
         self.setFocus()
+
+    # -- sampler export ---------------------------------------------------------
+
+    export_progress = pyqtSignal(str)
+    export_done = pyqtSignal(str, str)
+
+    def _export(self) -> None:
+        timbre = self.host.snapshot_timbre()
+        if timbre is None or self._pending:
+            QMessageBox.information(self, "Export", "Wait for the instrument to finish loading.")
+            return
+        path, selected = QFileDialog.getSaveFileName(
+            self, "Export current blend", "", "SoundFont (*.sf2);;SFZ with WAV files (*.sfz)")
+        if not path:
+            return
+        target = Path(path)
+        if target.suffix.lower() not in (".sf2", ".sfz"):
+            target = Path(path + (".sfz" if "sfz" in selected else ".sf2"))
+            if target.exists() and QMessageBox.question(
+                    self, "Replace instrument?", f"Replace {target.name}?") != QMessageBox.StandardButton.Yes:
+                return
+        self.export.setEnabled(False)
+        self.export.setText("Loading renderer…")
+
+        def render():
+            try:
+                from livesynth import LiveSynth
+                synth = LiveSynth.from_pretrained(local_dir=self.host.model_dir)
+                synth.export_instrument(timbre, target, progress=lambda i, total:
+                                        self.export_progress.emit(f"Rendering {i}/{total}"))
+            except Exception as exc:
+                self.export_done.emit("", str(exc))
+            else:
+                self.export_done.emit(str(target), "")
+
+        threading.Thread(target=render, daemon=True).start()
+
+    def _export_finished(self, path: str, error: str) -> None:
+        self.export.setEnabled(True)
+        self.export.setText("Export SFZ / SF2…")
+        if path:
+            QMessageBox.information(self, "Instrument saved", path)
+        else:
+            QMessageBox.warning(self, "Export failed", error)
 
     # -- notes ------------------------------------------------------------------
 
@@ -428,7 +495,9 @@ class MainWindow(QMainWindow):
                 self.on_engine_ready()
         for r in self.embedder.poll():
             if r.embedding is None:
-                self.slots[r.slot].name.setText(f"failed: {r.error}")
+                self._pending.pop(r.job_id, None)
+                self.slots[r.slot].name.setText("Import failed")
+                QMessageBox.warning(self, "Import failed", str(r.error))
             else:
                 self.apply_embedding(r.slot, r.embedding, r.label, self._pending.pop(r.job_id, "audio"))
         st = self.host.stats()
@@ -437,6 +506,7 @@ class MainWindow(QMainWindow):
             self.status.setText(f"{st.backend} · {st.frame_ms_mean:.1f} ms/frame (p99 {st.frame_ms_p99:.1f}) · "
                                 f"underruns {st.underruns} · {mode}")
         if self.embedder.error:
+            self._pending.clear()
             self.status.setText(self.embedder.error)
         self.meter.setValue(int(min(1.0, st.level * 4) * 100))
         with self._held_lock:
@@ -446,6 +516,10 @@ class MainWindow(QMainWindow):
             self.piano.update()
 
     def closeEvent(self, ev) -> None:                         # noqa: N802
+        if not self.export.isEnabled():
+            QMessageBox.information(self, "Rendering", "Wait for the export to finish before closing.")
+            ev.ignore()
+            return
         self.timer.stop()
         if self.midi_in is not None:
             self.midi_in.close()

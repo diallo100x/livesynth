@@ -172,6 +172,16 @@ class LiveSynth:
         on its own works best."""
         return self._encoder().embed_audio(audio, sr=sr, crop=crop)
 
+    def embed_youtube(self, url: str, start: float = 0) -> torch.Tensor:
+        """Embed up to ten seconds from a YouTube video, starting at start seconds."""
+        from .youtube import reference
+        return self.embed_audio(*reference(url, start))
+
+    def export_instrument(self, timbre: TimbreLike, path: str | Path, **settings) -> Path:
+        """Sample a timbre into SFZ or SF2. See sampler.sample_instrument for options."""
+        from .sampler import export_instrument
+        return export_instrument(self, timbre, path, **settings)
+
     def embed_text(self, prompt: str, align: str = "none") -> torch.Tensor:
         """Text prompt (e.g. ``"the sound of an acoustic string"``) -> timbre embedding [512].
 

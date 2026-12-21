@@ -167,6 +167,14 @@ class SynthHost:
             if self._slots[1 - i] is None:
                 self._slots[1 - i] = self._slots[i].copy()
 
+    def snapshot_timbre(self) -> np.ndarray | None:
+        """Capture the slider position without advancing audio smoothing."""
+        with self._lock:
+            a, b = self._slots
+            if a is None:
+                return None
+            return a.copy() if b is None else _slerp(a, b, self._morph_target)
+
     def set_morph(self, x: float) -> None:
         with self._lock:
             self._morph_target = float(min(1.0, max(0.0, x)))

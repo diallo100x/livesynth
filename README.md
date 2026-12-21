@@ -24,7 +24,57 @@ short reference recording or a text prompt. It generates one frame at a time
 with no lookahead, so the same model renders files offline and plays live from
 a MIDI keyboard, and its timbre can change on every frame.
 
-## Installation
+## Instrument cloner additions
+
+Install from this checkout with Python 3.10–3.12. For YouTube also install
+FFmpeg (including ffprobe) and a JavaScript runtime supported by yt-dlp such
+as Deno or Node. Use recordings you have permission to download and sample.
+
+```bash
+python -m pip install -e '.[live,youtube]'
+livesynth-live
+```
+
+In **Timbre A** or **Timbre B**, choose **YouTube…**, paste a single video
+link, and enter the start time in seconds. Choose an isolated instrument.
+The importer takes up to ten seconds from that offset, ignoring timestamps
+and playlists in the link. Temporary audio is removed after decoding.
+Set `LIVESYNTH_YTDLP` to the executable path if yt-dlp is outside PATH.
+
+After loading, set the Morph slider and choose **Export SFZ / SF2…**.
+The exporter loads a separate offline model, so allow extra memory and
+pause performance during rendering. It captures the slider position at
+export time. Keep the SFZ together with the generated samples directory.
+Each SFZ export creates a new directory, even if replacing an older map.
+SF2 embeds the audio in a single bank (bank 0, program 0).
+
+```python
+from livesynth import LiveSynth
+from livesynth.sampler import sample_instrument, write_instrument
+
+synth = LiveSynth.from_pretrained()
+tone = synth.embed_youtube(url, start=12.5)  # supply your video URL
+# Alternatively use a preset name, embedding or local audio path.
+zones = sample_instrument(synth, tone, low=36, high=84, step=3,
+                          velocities=(25, 75, 127), hold=2., tail=1.)
+for path in ("Instrument.sfz", "Instrument.sf2"):
+    write_instrument(path, synth.sample_rate, zones)
+
+# Quick one-note check without a reference recording
+synth.export_instrument(synth.presets[0], "Check.sf2", low=60, high=60, velocities=(75,))
+```
+
+The example uses the desktop defaults of 51 mono samples, each with a
+two-second hold and a one-second tail. Notes are finite and unlooped.
+MIDI keys outside the selected range are unmapped. For more layers use
+`velocities=(25, 50, 75, 100, 127)`. A smaller step reduces transposition.
+
+**Future Instrument DNA integration.** A new writer can use the same
+`Zone` records (root, played velocity, inclusive key and velocity ranges,
+little-endian signed 16-bit PCM) and sample rate alongside the source
+embedding. No DNA schema, analysis or compatibility is assumed yet.
+
+## Upstream installation
 
 ```bash
 pip install livesynth
