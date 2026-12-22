@@ -41,7 +41,7 @@ The importer takes up to ten seconds from that offset, ignoring timestamps
 and playlists in the link. Temporary audio is removed after decoding.
 Set `LIVESYNTH_YTDLP` to the executable path if yt-dlp is outside PATH.
 
-After loading, set the Morph slider and choose **Export SFZ / SF2…**.
+After loading, set the Morph slider and choose **Export instrument…**.
 The exporter loads a separate offline model, so allow extra memory and
 pause performance during rendering. It captures the slider position at
 export time. Keep the SFZ together with the generated samples directory.
@@ -65,14 +65,39 @@ synth.export_instrument(synth.presets[0], "Check.sf2", low=60, high=60, velociti
 ```
 
 The example uses the desktop defaults of 51 mono samples, each with a
-two-second hold and a one-second tail. Notes are finite and unlooped.
+two-second hold and a one-second tail. Loops are off by default.
 MIDI keys outside the selected range are unmapped. For more layers use
 `velocities=(25, 50, 75, 100, 127)`. A smaller step reduces transposition.
 
-**Future Instrument DNA integration.** A new writer can use the same
-`Zone` records (root, played velocity, inclusive key and velocity ranges,
-little-endian signed 16-bit PCM) and sample rate alongside the source
-embedding. No DNA schema, analysis or compatibility is assumed yet.
+### Sustain loops
+
+Enable **Sustain loops** for SFZ and SF2, or pass `sustain=True` to
+`sample_instrument` or `synth.export_instrument`. A waveform match and
+25 ms crossfade on each side of the seam smooth the transition. Loops
+repeat while held and exit on key release. Notes shorter than 450 ms,
+weak tails and poor waveform matches stay unlooped. Audition the results
+across velocities, especially for evolving or percussive sounds.
+
+### Instrument DNA
+
+Choose **DNA Reflection** (`.dna.json`) for a compact reconstruction or
+**DNA Playable Comparison** (`.playable.json`) to include mono float32
+audio for each root. The native player uses one sustain anchor per root.
+Direct DNA export defaults to velocity 75. When reusing a multisample set,
+the closest available layer to 75 is selected. These files contain no
+LiveSynth weights or source URLs.
+
+```python
+synth.export_instrument(tone, "Keys.dna.json")
+synth.export_instrument(tone, "Keys.playable.json")
+```
+
+The analysis measures the rendered notes. It estimates attack, decay,
+release, brightness, level and 12 harmonic amplitudes around the MIDI
+target frequency. Decay estimates are bounded by the rendered hold.
+A reflection approximates the timbre and can differ from the sampled
+sound. Embedded samples are finite, with a 15-second limit per note and
+100 MB total decoded audio. Sustain loop markers apply only to SFZ and SF2.
 
 ## Upstream installation
 

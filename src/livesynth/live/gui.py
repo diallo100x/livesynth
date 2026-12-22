@@ -268,7 +268,11 @@ class MainWindow(QMainWindow):
         panic.clicked.connect(self._panic)
         ph.addWidget(self.auto)
         ph.addStretch(1)
-        self.export = QPushButton("Export SFZ / SF2…")
+        self.sustain = QCheckBox("Sustain loops")
+        self.sustain.setToolTip("Loop stable held notes in SFZ and SF2 only")
+        self.sustain.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        ph.addWidget(self.sustain)
+        self.export = QPushButton("Export instrument…")
         self.export.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.export.clicked.connect(self._export)
         self.export_progress.connect(self.export.setText)
@@ -327,16 +331,21 @@ class MainWindow(QMainWindow):
         if timbre is None or self._pending:
             QMessageBox.information(self, "Export", "Wait for the instrument to finish loading.")
             return
+        formats = {"SoundFont (*.sf2)": ".sf2", "SFZ with WAV files (*.sfz)": ".sfz",
+                   "DNA Reflection (*.dna.json)": ".dna.json",
+                   "DNA Playable Comparison (*.playable.json)": ".playable.json"}
         path, selected = QFileDialog.getSaveFileName(
-            self, "Export current blend", "", "SoundFont (*.sf2);;SFZ with WAV files (*.sfz)")
+            self, "Export current blend", "", ";;".join(formats))
         if not path:
             return
         target = Path(path)
-        if target.suffix.lower() not in (".sf2", ".sfz"):
-            target = Path(path + (".sfz" if "sfz" in selected else ".sf2"))
+        if not path.lower().endswith(tuple(formats.values())):
+            base = path[:-5] if path.lower().endswith(".json") else path
+            target = Path(base + formats[selected])
             if target.exists() and QMessageBox.question(
                     self, "Replace instrument?", f"Replace {target.name}?") != QMessageBox.StandardButton.Yes:
                 return
+        sustain = self.sustain.isChecked() and target.suffix.lower() != ".json"
         self.export.setEnabled(False)
         self.export.setText("Loading renderer…")
 
@@ -344,7 +353,7 @@ class MainWindow(QMainWindow):
             try:
                 from livesynth import LiveSynth
                 synth = LiveSynth.from_pretrained(local_dir=self.host.model_dir)
-                synth.export_instrument(timbre, target, progress=lambda i, total:
+                synth.export_instrument(timbre, target, sustain=sustain, progress=lambda i, total:
                                         self.export_progress.emit(f"Rendering {i}/{total}"))
             except Exception as exc:
                 self.export_done.emit("", str(exc))
@@ -355,7 +364,7 @@ class MainWindow(QMainWindow):
 
     def _export_finished(self, path: str, error: str) -> None:
         self.export.setEnabled(True)
-        self.export.setText("Export SFZ / SF2…")
+        self.export.setText("Export instrument…")
         if path:
             QMessageBox.information(self, "Instrument saved", path)
         else:

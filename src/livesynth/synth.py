@@ -178,7 +178,7 @@ class LiveSynth:
         return self.embed_audio(*reference(url, start))
 
     def export_instrument(self, timbre: TimbreLike, path: str | Path, **settings) -> Path:
-        """Sample a timbre into SFZ or SF2. See sampler.sample_instrument for options."""
+        """Sample a timbre into SFZ, SF2 or Instrument DNA. See sampler.sample_instrument for options."""
         from .sampler import export_instrument
         return export_instrument(self, timbre, path, **settings)
 
