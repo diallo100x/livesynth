@@ -34,6 +34,7 @@ youtube = ["yt-dlp[default]>=2025.11.12"]
 dev = ["pytest>=7"]
 
 [project.scripts]
+livesynth-web = "livesynth.webapp:main"
 livesynth-live = "livesynth.live.gui:main"
 
 [project.urls]
@@ -44,3 +45,6 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+livesynth = ["web/*.html", "web/*.css", "web/*.js", "web/*.wav"]

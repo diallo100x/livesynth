@@ -24,6 +24,38 @@ short reference recording or a text prompt. It generates one frame at a time
 with no lookahead, so the same model renders files offline and plays live from
 a MIDI keyboard, and its timbre can change on every frame.
 
+## Web studio
+
+[Open the local studio](http://127.0.0.1:7860/) after starting the server.
+The downloadable browser sampler also works without a Python model.
+Run these commands from the repository root with Python 3.10–3.12.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[youtube]'
+livesynth-web
+```
+
+The server listens only on this computer. YouTube import needs FFmpeg,
+ffprobe and a supported JavaScript runtime. Choose a video you can sample.
+For an alternate port, run `livesynth-web --port 7861` and use the printed URL.
+
+**Browser sampler.** Pick one of six LiveSynth renders or import an isolated
+note (up to 32 MB). Select up to ten seconds from the first minute. Set the
+root note, audition the keyboard, then export a WAV, single-zone SF2, SFZ ZIP,
+DNA Reflection or DNA Playable Comparison. The browser estimates harmonics
+at the selected root and uses the selected envelope controls. Audio stays on
+your device. To host only this interface, serve `src/livesynth/web` as a static
+directory, for example with `python -m http.server 8080 --bind 127.0.0.1 --directory src/livesynth/web`.
+
+**Self-hosted features.** The Python server adds YouTube and an optional
+neural render in the Export dialog. This uses the original preset or the
+selected clip with the full CLAP installation, and renders C3 through C6
+every three semitones. Model weights download on first use. If the encoder
+is missing, neural rendering is limited to presets. The SFZ ZIP includes
+its WAV samples. Keep the folder intact after extraction.
+
 ## Instrument cloner additions
 
 Install from this checkout with Python 3.10–3.12. For YouTube also install
