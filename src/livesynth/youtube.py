@@ -26,10 +26,12 @@ def video_id(url: str) -> str:
     return key
 
 
-def reference(url: str, start: float = 0):
-    """Read up to ten seconds at a user-selected offset in seconds."""
+def reference(url: str, start: float = 0, *, duration=10, stereo=False):
+    """Read up to 30 seconds at a user-selected offset in seconds."""
     import soundfile as sf
 
+    if not 0 < duration <= 30:
+        raise ValueError("Choose a duration up to 30 seconds.")
     key = video_id(url)
     if not 0 <= start <= 604800:
         raise ValueError("Start must be between 0 and 604800 seconds.")
@@ -39,7 +41,7 @@ def reference(url: str, start: float = 0):
     with tempfile.TemporaryDirectory(prefix="livesynth-") as folder:
         command = [downloader, "--ignore-config", "--no-cache-dir", "--no-playlist",
                    "--no-progress", "--no-warnings", "--quiet", "--socket-timeout", "15",
-                   "--download-sections", f"*{start:.3f}-{start + 10:.3f}",
+                   "--download-sections", f"*{start:.3f}-{start + duration:.3f}",
                    "-f", "bestaudio/best", "-o", "clip.%(ext)s",
                    "https://www.youtube.com/watch?v=" + key]
         if shutil.which("node"):
@@ -48,7 +50,7 @@ def reference(url: str, start: float = 0):
             subprocess.run(command, cwd=folder, capture_output=True, check=True, timeout=120)
             clip, = Path(folder).glob("clip.*")
             subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(clip),
-                            "-t", "10", "-vn", "-ac", "1", "-ar", "48000", "audio.wav"],
+                            "-t", str(duration), "-vn", "-ac", "2" if stereo else "1", "-ar", "48000", "audio.wav"],
                            cwd=folder, capture_output=True, check=True, timeout=30)
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError("YouTube import timed out.") from exc

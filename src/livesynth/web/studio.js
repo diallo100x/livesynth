@@ -1,5 +1,5 @@
 'use strict';
-const $=id=>document.getElementById(id);
+const maxSelection=30;
 const engine=document.body.dataset.engine;
 const host='http://127.0.0.1:7860/';
 const repo='https://github.com/diallo100x/livesynth#web-studio';
@@ -49,7 +49,7 @@ function trim(a,b){
   if(!buffer)return;
   const duration=buffer.duration;
   start=Math.max(0,Math.min(a,duration-.02));
-  end=Math.min(duration,Math.max(start+.02,b),start+10);
+  end=Math.min(duration,Math.max(start+.02,b),start+maxSelection);
   $('start').value=start.toFixed(3);$('end').value=end.toFixed(3);
   $('time').textContent=(end-start).toFixed(2)+' s';
   $('left').style.left=start/duration*100+'%';$('right').style.left=end/duration*100+'%';
@@ -67,6 +67,8 @@ function draw(){
     g.textAlign=i===0?'left':i===ticks?'right':'center';g.fillStyle='#acc5b8';
     g.fillText((i*buffer.duration/ticks).toFixed(2),x,h+17);
   }
+  g.fillStyle='#a7efaf12';
+  g.fillRect(w*start/buffer.duration,0,w*(end-start)/buffer.duration,h);
   g.fillStyle='#2a483e';for(let i=1;i<4;i++)g.fillRect(0,h*i/4,w,1);
   const data=buffer.getChannelData(0);
   let peak=.001;
@@ -83,7 +85,8 @@ new ResizeObserver(draw).observe($('scope'));
 function dragTo(e){
   if(!buffer||!drag)return;
   const r=$('scope').getBoundingClientRect(),t=(e.clientX-r.left)/r.width*buffer.duration;
-  if(drag==='start')trim(Math.min(t,end-.02),end);else trim(Math.max(start,t-10),t);
+  if(drag==='start')trim(Math.min(t,end-.02),end);
+  else trim(Math.max(start,Math.min(t,buffer.duration)-maxSelection),t);
 }
 $('scope').onpointerdown=e=>{
   if(!buffer)return;
@@ -93,7 +96,7 @@ $('scope').onpointerdown=e=>{
 };
 $('scope').onpointermove=dragTo;
 $('scope').onlostpointercapture=()=>drag=null;
-$('reset').onclick=()=>{stop();trim(0,10)};
+$('reset').onclick=()=>{stop();trim(0,maxSelection)};
 $('start').onchange=()=>{stop();trim(+$('start').value,end)};
 $('end').onchange=()=>{stop();trim(start,+$('end').value)};
 function stop(){
@@ -162,7 +165,7 @@ window.onkeydown=e=>{
 };
 window.onkeyup=e=>release(letters.indexOf(e.key.toLowerCase()));window.onblur=stop;
 async function load(promise,name,id='custom'){
-  const token=++request;stop();message('Loading sound…');
+  const token=++request;stop();$('split').disabled=stemMenu.disabled=true;message('Loading sound…');
   try{
     const raw=await promise;
     if(raw.byteLength>32000000)throw Error('Choose a file under 32 MB.');
@@ -177,6 +180,7 @@ async function load(promise,name,id='custom'){
       const data=audio.getChannelData(c);
       for(let j=0;j<length;j++)dest[j]+=data[j]/audio.numberOfChannels;
     }
+    resetIsolation(buffer,audio);
     loaded=id;title=name;
     if(id==='custom'){
       picker.querySelector('[value=custom]')?.remove();
@@ -184,8 +188,8 @@ async function load(promise,name,id='custom'){
     }else picker.querySelector('[value=custom]')?.remove();
     picker.value=id;$('root').value=60;
     $('source').textContent=name;$('sampleInfo').textContent='48 kHz · Mono';
-    trim(0,10);message(id==='custom'?'Select up to 10 seconds from the first minute. Set the root note to match the recording.':'');
-  }catch(e){if(token===request){picker.value=loaded;message(e.message)}}
+    trim(0,maxSelection);message(id==='custom'?'Select up to 30 seconds from the first minute. Set the root note to match the recording.':'');
+  }catch(e){if(token===request){picker.value=isolated?.id||loaded;$('split').disabled=!buffer||buffer!==original;stemMenu.disabled=!isolated;message(e.message)}}
 }
 picker.onchange=()=>{const id=picker.value;if(library[id])load(fetch(id+'.wav').then(r=>r.arrayBuffer()),library[id],id)};
 picker.onchange();
@@ -205,7 +209,7 @@ async function post(route,body,headers={}){
 }
 $('youtube').onclick=()=>{
   if(!engine)return dialog('YouTube import','<p>YouTube clips need the self-hosted server. Start it on your computer and open the local studio there. You can also import an audio file here.</p>'+localLink);
-  dialog('Import from YouTube','<form id="yt"><label>Video link<input id="url" type="url" required placeholder="https://youtu.be/…"></label><label>Start in seconds<input id="offset" type="number" value="0" min="0" step=".01" required></label><small>Use a video you have permission to sample. Up to 10 seconds will be imported.</small><button class="primary">Import clip</button></form>');
+  dialog('Import from YouTube','<form id="yt"><label>Video link<input id="url" type="url" required placeholder="https://youtu.be/…"></label><label>Start in seconds<input id="offset" type="number" value="0" min="0" step=".01" required></label><small>Use a video you have permission to sample. Up to 30 seconds will be imported.</small><button class="primary">Import clip</button></form>');
   $('yt').onsubmit=e=>{
     e.preventDefault();const url=$('url').value,start=+$('offset').value;
     $('modal').close();load(post('/youtube',JSON.stringify({url,start})),'YouTube clip');
@@ -227,8 +231,10 @@ $('save').onclick=()=>{
       $('renderLabel').style.display=fmt==='wav'?'none':'block';
       $('loopLabel').style.display=neural&&fmt.startsWith('sf')?'block':'none';
     }
-    $('description').textContent=fmt==='wav'?'The selected mono recording at 48 kHz.':neural?
-      'Render C3 to C6 from '+(loaded==='custom'?'the selected clip':'the original preset')+'. Uses the model’s envelope. This may take several minutes.':
+    const overLimit=fmt==='playable.json'&&!neural&&end-start>15;
+    form.querySelector('button').disabled=overLimit;
+    $('description').textContent=overLimit?'DNA Playable accepts up to 15 seconds per sample. Shorten the selection or choose WAV, SFZ or SF2 for the full clip.':fmt==='wav'?'The selected mono recording at 48 kHz.':neural?
+      'Render C3 to C6 from '+(loaded==='custom'?'the loudest 10 seconds of the selected clip':'the original preset')+'. Uses the model’s envelope. This may take several minutes.':
       'One sample at '+note(+$('root').value)+' with the current attack and release.'+(fmt.endsWith('json')?' DNA uses one harmonic anchor.':'')+
       (engine==='preset'&&loaded==='custom'?' Full encoder dependencies are required for neural cloning.':'');
   };
@@ -237,6 +243,7 @@ $('save').onclick=()=>{
     e.preventDefault();
     const fmt=$('format').value,name=$('name').value.trim().replace(/[^a-zA-Z0-9 ._-]/g,'_')||'Instrument';
     const neural=fmt!=='wav'&&$('neural')?.checked;
+    if(!neural&&fmt==='playable.json'&&end-start>15)return message('DNA Playable supports 15 seconds per sample.');
     const rate=buffer.sampleRate, samples=buffer.getChannelData(0).slice(Math.round(start*rate),Math.round(end*rate));
     const root=+$('root').value,a=+$('attack').value/1000,r=+$('release').value/1000;
     const loop=!!$('loop')?.checked;

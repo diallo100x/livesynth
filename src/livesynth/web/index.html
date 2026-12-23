@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>LiveSynth · Instrument Cloner</title><link rel="stylesheet" href="style.css"><script src="formats.js" defer></script><script src="studio.js" defer></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>LiveSynth · Instrument Cloner</title><link rel="stylesheet" href="style.css"><script src="formats.js" defer></script><script src="isolation.js" defer></script><script src="studio.js" defer></script></head>
 <body><header><div class="bar">
 <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#193e34"/><path d="M8 17v5m5-10v15m6-20v24m6-20v15m5-9v5" stroke="#aff5b6" stroke-width="3" stroke-linecap="round"/></svg>
 <strong>LiveSynth</strong><span class="brand">Instrument Cloner</span><span class="spacer"></span>
@@ -11,6 +11,12 @@
 <section id="display"><div class="row"><span class="led"></span><strong id="source">Loading audio…</strong><span class="spacer"></span><span id="sampleInfo"></span></div>
 <div id="scope"><canvas id="wave"></canvas><div id="left" class="handle"></div><div id="right" class="handle"></div><div id="cursor"></div></div>
 <div class="row transport"><button id="play" aria-label="Play selection">▶</button><span id="time">0.00 s</span><span class="spacer"></span><label>Start <input type="number" id="start" min="0" step=".001" value="0"></label><label>End <input type="number" id="end" step=".001" value="0"></label><button id="reset" class="link">Reset</button></div></section>
+<section id="isolation" aria-label="Stem isolation">
+<div class="row"><button id="split" disabled>Separate stems</button>
+<label for="stem">Listen to</label><select id="stem" disabled><option value="mix">Original mix</option></select>
+<button id="restore" class="link" hidden>Back to mix</button></div>
+<div id="stemHint" role="status">Select up to 30 seconds of audio.</div>
+</section>
 <section id="panel"><div id="controls"><label>Root note<select id="root"></select></label>
 <label>Attack <output id="aVal"></output><input type="range" id="attack" min="0" max="500" value="5"></label>
 <label>Release <output id="rVal"></output><input type="range" id="release" min="10" max="2000" value="300"></label>

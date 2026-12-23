@@ -4,6 +4,9 @@ import functools
 import io
 import json
 import mimetypes
+import os
+import subprocess
+import sys
 import tempfile
 import threading
 import zipfile
@@ -14,8 +17,31 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+from .stems import MAX_FRAMES, SOURCES
+
 ASSETS = Path(__file__).with_name("web")
 RENDER = threading.Lock()
+
+
+def stem_python():
+    configured = os.getenv("LIVESYNTH_STEM_PYTHON")
+    if configured:
+        return configured if Path(configured).is_file() else None
+    return sys.executable if find_spec("demucs") else None
+
+
+def isolate(data):
+    if len(data) % 8 or not 96000 <= len(data) <= MAX_FRAMES * 8:
+        raise ValueError("Select between 0.25 and 30 seconds.")
+    executable = stem_python()
+    if not executable:
+        raise RuntimeError("Install the stems extra or set LIVESYNTH_STEM_PYTHON.")
+    worker = Path(__file__).with_name("stems.py")
+    result = subprocess.run([executable, str(worker)], input=data, capture_output=True, timeout=360)
+    if result.returncode or len(result.stdout) != len(data) // 2 * len(SOURCES):
+        detail = result.stderr.decode(errors="replace").strip().splitlines()
+        raise RuntimeError("Demucs separation failed. " + (detail[-1][:240] if detail else "Check the model."))
+    return result.stdout
 
 
 @functools.lru_cache(maxsize=1)
@@ -32,8 +58,8 @@ def render(data, fmt, preset, sustain):
         timbre = synth.preset(preset)
     else:
         samples = np.frombuffer(data, "<f4")
-        if not 480 <= len(samples) <= 480000 or not np.isfinite(samples).all():
-            raise ValueError("Choose up to ten seconds of audio.")
+        if not 480 <= len(samples) <= MAX_FRAMES or not np.isfinite(samples).all():
+            raise ValueError("Choose up to 30 seconds of audio.")
         timbre = synth.embed_audio(samples.copy(), sr=48000)
     with tempfile.TemporaryDirectory() as folder:
         dest = Path(folder, "Instrument." + fmt)
@@ -75,27 +101,31 @@ class Studio(BaseHTTPRequestHandler):
         if name == "index.html":
             encoder = all(find_spec(p) for p in ("laion_clap", "huggingface_hub", "torchvision"))
             mode = b"full" if encoder else b"preset"
-            data = data.replace(b"<body>", b'<body data-engine="' + mode + b'">')
+            stems = ",".join(SOURCES).encode() if stem_python() else b""
+            data = data.replace(b"<body>", b'<body data-engine="' + mode + b'" data-stems="' + stems + b'">')
         self.send_data(data, mimetypes.guess_type(name)[0] or "application/octet-stream")
 
     def do_POST(self):
         if (not self.allowed() or self.headers.get("Origin") != "http://" + self.headers["Host"]
                 or self.headers.get("X-LiveSynth") != "1"):
             return self.send_error(403)
-        if self.path not in ("/youtube", "/render"):
+        if self.path not in ("/youtube", "/render", "/stems"):
             return self.send_error(404)
         try:
             size = int(self.headers.get("Content-Length", "-1"))
-            if not 0 <= size <= 1920000:
+            limit = {"/stems": MAX_FRAMES * 8, "/render": MAX_FRAMES * 4, "/youtube": 8192}
+            if not 0 <= size <= limit[self.path]:
                 return self.send_error(413)
             data = self.rfile.read(size)
             if not RENDER.acquire(blocking=False):
                 return self.send_data(b"Another job is running. Try again shortly.", "text/plain", 409)
             try:
-                if self.path == "/youtube":
+                if self.path == "/stems":
+                    result = isolate(data)
+                elif self.path == "/youtube":
                     from .youtube import reference
                     req = json.loads(data)
-                    audio, rate = reference(req["url"], float(req["start"]))
+                    audio, rate = reference(req["url"], float(req["start"]), duration=30, stereo=True)
                     out = io.BytesIO()
                     sf.write(out, audio, rate, format="WAV")
                     result = out.getvalue()

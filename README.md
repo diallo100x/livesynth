@@ -42,7 +42,7 @@ ffprobe and a supported JavaScript runtime. Choose a video you can sample.
 For an alternate port, run `livesynth-web --port 7861` and use the printed URL.
 
 **Browser sampler.** Pick one of six LiveSynth renders or import an isolated
-note (up to 32 MB). Select up to ten seconds from the first minute. Set the
+note (up to 32 MB). Select up to 30 seconds from the first minute. Set the
 root note, audition the keyboard, then export a WAV, single-zone SF2, SFZ ZIP,
 DNA Reflection or DNA Playable Comparison. The browser estimates harmonics
 at the selected root and uses the selected envelope controls. Audio stays on
@@ -55,6 +55,32 @@ selected clip with the full CLAP installation, and renders C3 through C6
 every three semitones. Model weights download on first use. If the encoder
 is missing, neural rendering is limited to presets. The SFZ ZIP includes
 its WAV samples. Keep the folder intact after extraction.
+
+### Isolate an instrument before mapping it
+
+1. Import a recording, or use **YouTube** on the self-hosted web server to
+   fetch up to 30 seconds starting at a chosen time. Highlight 0.25–30 seconds.
+2. Choose **Separate stems** on a Demucs-enabled server. Use **Listen to**
+   to switch between instrumental (mix minus vocals), bass, drums, guitar,
+   piano, vocals, other instruments and the original mix. Results are estimates.
+   Check **Other instruments** when a part is missing or sounds thin.
+3. Audition and trim the stem, set its root pitch, then play or export it.
+   **Back to mix** restores the original selection. To change the separated
+   section, adjust the original mix and run separation again.
+
+The browser-only version has **Split sound** for tonal sounds and percussion.
+It uses harmonic/percussive masking locally and cannot distinguish individual
+instruments playing together in the same band. Full six-stem separation
+uses the optional Demucs 4 Python package. Install with
+`python -m pip install -e '.[youtube,stems]'` or point
+`LIVESYNTH_STEM_PYTHON` to an existing Python with Demucs, NumPy, SciPy and
+PyTorch installed. Restart the server. The first run downloads the
+`htdemucs_6s` weights to the Torch cache. The sound stays on your machine.
+
+WAV, single-zone SF2 and SFZ exports retain the full selection. The native
+DNA Playable format accepts at most 15 seconds per embedded sample.
+With CLAP installed, neural export uses the loudest ten seconds of a
+longer selection as the model reference. This does not change the selection.
 
 ## Instrument cloner additions
 
