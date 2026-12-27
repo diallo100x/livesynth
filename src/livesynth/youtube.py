@@ -27,11 +27,11 @@ def video_id(url: str) -> str:
 
 
 def reference(url: str, start: float = 0, *, duration=10, stereo=False):
-    """Read up to 30 seconds at a user-selected offset in seconds."""
+    """Read up to 120 seconds at a user-selected offset in seconds."""
     import soundfile as sf
 
-    if not 0 < duration <= 30:
-        raise ValueError("Choose a duration up to 30 seconds.")
+    if not 0 < duration <= 120:
+        raise ValueError("Choose a duration up to 120 seconds.")
     key = video_id(url)
     if not 0 <= start <= 604800:
         raise ValueError("Start must be between 0 and 604800 seconds.")
@@ -47,11 +47,11 @@ def reference(url: str, start: float = 0, *, duration=10, stereo=False):
         if shutil.which("node"):
             command[1:1] = ["--js-runtimes", "node"]
         try:
-            subprocess.run(command, cwd=folder, capture_output=True, check=True, timeout=120)
+            subprocess.run(command, cwd=folder, capture_output=True, check=True, timeout=300)
             clip, = Path(folder).glob("clip.*")
             subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(clip),
                             "-t", str(duration), "-vn", "-ac", "2" if stereo else "1", "-ar", "48000", "audio.wav"],
-                           cwd=folder, capture_output=True, check=True, timeout=30)
+                           cwd=folder, capture_output=True, check=True, timeout=120)
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError("YouTube import timed out.") from exc
         except subprocess.CalledProcessError as exc:

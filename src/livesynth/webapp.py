@@ -32,12 +32,12 @@ def stem_python():
 
 def isolate(data):
     if len(data) % 8 or not 96000 <= len(data) <= MAX_FRAMES * 8:
-        raise ValueError("Select between 0.25 and 30 seconds.")
+        raise ValueError("Select between 0.25 and 120 seconds.")
     executable = stem_python()
     if not executable:
         raise RuntimeError("Install the stems extra or set LIVESYNTH_STEM_PYTHON.")
     worker = Path(__file__).with_name("stems.py")
-    result = subprocess.run([executable, str(worker)], input=data, capture_output=True, timeout=360)
+    result = subprocess.run([executable, str(worker)], input=data, capture_output=True, timeout=900)
     if result.returncode or len(result.stdout) != len(data) // 2 * len(SOURCES):
         detail = result.stderr.decode(errors="replace").strip().splitlines()
         raise RuntimeError("Demucs separation failed. " + (detail[-1][:240] if detail else "Check the model."))
@@ -59,7 +59,7 @@ def render(data, fmt, preset, sustain):
     else:
         samples = np.frombuffer(data, "<f4")
         if not 480 <= len(samples) <= MAX_FRAMES or not np.isfinite(samples).all():
-            raise ValueError("Choose up to 30 seconds of audio.")
+            raise ValueError("Choose up to 120 seconds of audio.")
         timbre = synth.embed_audio(samples.copy(), sr=48000)
     with tempfile.TemporaryDirectory() as folder:
         dest = Path(folder, "Instrument." + fmt)
@@ -125,7 +125,7 @@ class Studio(BaseHTTPRequestHandler):
                 elif self.path == "/youtube":
                     from .youtube import reference
                     req = json.loads(data)
-                    audio, rate = reference(req["url"], float(req["start"]), duration=30, stereo=True)
+                    audio, rate = reference(req["url"], float(req["start"]), duration=120, stereo=True)
                     out = io.BytesIO()
                     sf.write(out, audio, rate, format="WAV")
                     result = out.getvalue()

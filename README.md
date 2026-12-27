@@ -41,8 +41,8 @@ The server listens only on this computer. YouTube import needs FFmpeg,
 ffprobe and a supported JavaScript runtime. Choose a video you can sample.
 For an alternate port, run `livesynth-web --port 7861` and use the printed URL.
 
-**Browser sampler.** Pick one of six LiveSynth renders or import an isolated
-note (up to 32 MB). Select up to 30 seconds from the first minute. Set the
+**Browser sampler.** Pick one of six LiveSynth renders or import audio
+(up to 96 MB). The first 120 seconds are available for selection. Set the
 root note, audition the keyboard, then export a WAV, single-zone SF2, SFZ ZIP,
 DNA Reflection or DNA Playable Comparison. The browser estimates harmonics
 at the selected root and uses the selected envelope controls. Audio stays on
@@ -59,14 +59,39 @@ its WAV samples. Keep the folder intact after extraction.
 ### Isolate an instrument before mapping it
 
 1. Import a recording, or use **YouTube** on the self-hosted web server to
-   fetch up to 30 seconds starting at a chosen time. Highlight 0.25–30 seconds.
-2. Choose **Separate stems** on a Demucs-enabled server. Use **Listen to**
+   fetch up to 120 seconds starting at a chosen time. Highlight 0.25–120 seconds.
+2. Stem detection starts on import unless unchecked. To repeat on a new
+   selection, choose **Separate stems** on a Demucs-enabled server. Use **Listen to**
    to switch between instrumental (mix minus vocals), bass, drums, guitar,
    piano, vocals, other instruments and the original mix. Results are estimates.
    Check **Other instruments** when a part is missing or sounds thin.
 3. Audition and trim the stem, set its root pitch, then play or export it.
    **Back to mix** restores the original selection. To change the separated
    section, adjust the original mix and run separation again.
+
+### Build a song kit
+
+Uploads get an estimated key and tempo. Use **Analyze selection** to check
+a different passage. Sparse, syncopated or ambiguous clips can yield an
+uncertain key or half/double tempo. Suggested stems are ranked by signal
+level and may include bleed. All stems remain available in the menu.
+
+Choose a suggestion and **Build instrument**. The mapper tracks one
+dominant pitch at a time, so isolated parts work best. Low/high ranges
+split at C4 and do not separate overlapping singers. Drum mode estimates
+kick, snare and hat hits on MIDI 36, 38 and 42. Duration and relative
+level estimate staccato, sustain and accent. Each sample lasts up to one
+second. Missing interior notes blend both neighbors retuned to the target,
+weighted by semitone distance within each available layer. Outside the
+sampled range, pitched sounds transpose the closest endpoint.
+
+Use **Play & export** to switch between built instruments and raw audio.
+Green keys have recordings and gold keys use blends at the selected
+velocity. SF2 and SFZ use velocity regions. Playable DNA uses the base
+audio and named articulations with nearest-note playback. After building
+two or more parts, **Export kit** saves separate instruments in one ZIP
+with a JSON map. Export before changing recordings or reloading the page.
+Run `node tests/kit.cjs` to check analysis, mapping and export on test tones.
 
 The browser-only version has **Split sound** for tonal sounds and percussion.
 It uses harmonic/percussive masking locally and cannot distinguish individual

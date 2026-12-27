@@ -11,3 +11,15 @@ section{border-radius:17px;box-shadow:0 3px 6px #0a271509}#display{background:#1
 #stem{font-size:15px;max-width:100%}
 #isolation+#panel{margin-top:15px}
 @media(max-width:740px){#isolation{padding:12px;gap:9px}#isolation label{position:absolute;clip-path:inset(100%)}#isolation .row{gap:7px}#split,#stem{font-size:14px;padding:10px}#stem{padding-right:28px;background-position:right 7px center}#stemHint{font-size:13px}}
+#kit{background:white;border:1px solid #dce3de;padding:16px 22px;display:grid;gap:13px}
+#kit .row{flex-wrap:wrap;gap:10px}
+#kit label{display:flex;align-items:center;gap:9px;flex-wrap:wrap;max-width:100%}
+#kit select{max-width:100%;font-size:14px}
+#kit input{width:105px}
+#kit [hidden]{display:none}
+#analysis,#report,#suggest{font-size:14px;color:#435c50;line-height:1.5}
+#suggest button{background:#edf7f0;padding:5px 10px;font-size:14px;min-height:32px}
+#keys button.recorded{box-shadow:inset 0 -6px #35af7f}
+#keys button.blend{box-shadow:inset 0 -6px #e6a949}
+#keys button:disabled{color:transparent;filter:brightness(.72)}
+@media(max-width:680px){#kit{padding:13px}#kit .spacer{display:none}}

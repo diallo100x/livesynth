@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>LiveSynth · Instrument Cloner</title><link rel="stylesheet" href="style.css"><script src="formats.js" defer></script><script src="isolation.js" defer></script><script src="studio.js" defer></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>LiveSynth · Instrument Cloner</title><link rel="stylesheet" href="style.css"><script src="formats.js" defer></script><script src="isolation.js" defer></script><script src="kit.js" defer></script><script src="studio.js" defer></script></head>
 <body><header><div class="bar">
 <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#193e34"/><path d="M8 17v5m5-10v15m6-20v24m6-20v15m5-9v5" stroke="#aff5b6" stroke-width="3" stroke-linecap="round"/></svg>
 <strong>LiveSynth</strong><span class="brand">Instrument Cloner</span><span class="spacer"></span>
@@ -15,7 +15,18 @@
 <div class="row"><button id="split" disabled>Separate stems</button>
 <label for="stem">Listen to</label><select id="stem" disabled><option value="mix">Original mix</option></select>
 <button id="restore" class="link" hidden>Back to mix</button></div>
-<div id="stemHint" role="status">Select up to 30 seconds of audio.</div>
+<label class="auto"><input id="auto" type="checkbox" checked> Detect stems on import</label>
+<div id="stemHint" role="status">Select up to 120 seconds of audio.</div>
+</section>
+<section id="kit" aria-label="Kit builder">
+<div class="row"><h2>Song kit</h2><span id="analysis" role="status"></span><span class="spacer"></span><button class="link" id="analyze">Analyze selection</button></div>
+<div id="suggest" class="row"></div>
+<div class="row"><label>Map as <select id="part"><option value="notes">Pitched instrument</option><option value="low">Below C4</option><option value="high">C4 and above</option><option value="drums">Drum hits</option></select></label>
+<button class="primary" id="build">Build instrument</button></div>
+<div class="row"><label>Play &amp; export <select id="bank"><option value="">Selected audio</option></select></label>
+<label>Velocity <input type="range" id="velocity" min="1" max="127" value="85"><output id="vel">85</output></label>
+<button id="bundle" hidden>Export kit</button></div>
+<div id="report" role="status">Build one stem at a time. Export before loading another recording.</div>
 </section>
 <section id="panel"><div id="controls"><label>Root note<select id="root"></select></label>
 <label>Attack <output id="aVal"></output><input type="range" id="attack" min="0" max="500" value="5"></label>

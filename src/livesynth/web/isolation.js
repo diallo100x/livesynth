@@ -30,7 +30,7 @@ function browserSplit(data){
 function chooseStem(id){
   if(!isolated)return;
   stop();
-  stemMenu.value=id;
+  stemMenu.value=id;selectAudio(id);
   if(id==='mix'){
     buffer=original;loaded=isolated.id;title=isolated.title;
     trim(isolated.start,isolated.end);
@@ -48,7 +48,8 @@ function chooseStem(id){
 }
 stemMenu.onchange=()=>chooseStem(stemMenu.value);
 $('restore').onclick=()=>chooseStem('mix');
-$('split').onclick=async()=>{
+$('split').onclick=()=>separate(false);
+async function separate(automatic){
   if(!original||buffer!==original)return;
   if(end-start<.25){$('stemHint').textContent='Select at least 0.25 seconds.';return}
   stop();
@@ -57,7 +58,7 @@ $('split').onclick=async()=>{
   const mix=original.getChannelData(0).slice(a,b);
   $('split').disabled=stemMenu.disabled=true;
   $('split').textContent='Separating…';
-  $('stemHint').textContent=demucs?'Running Demucs on the selected audio. This can take a minute.':'Splitting tonal and percussive content…';
+  $('stemHint').textContent=demucs?'Running Demucs on the selected audio. This can take several minutes.':'Splitting tonal and percussive content…';
   try{
     if(demucs){
       const block=new Float32Array(2*(b-a));
@@ -73,7 +74,10 @@ $('split').onclick=async()=>{
     isolated=state;
     const options=['mix',...Object.keys(state.parts)];
     stemMenu.replaceChildren(...options.map(id=>new Option(stemLabel(id),id)));
-    chooseStem(demucs?'instrumental':'harmonic');
+    if(automatic){
+      $('stemHint').textContent='Choose a suggested part or audition any stem in the menu.';
+    }else chooseStem(demucs?'instrumental':'harmonic');
+    suggestParts();
     message('Choose a stem and press play to audition it before export.');
   }catch(e){
     if(token===request)$('stemHint').textContent=e.message;
@@ -82,6 +86,7 @@ $('split').onclick=async()=>{
       $('split').textContent=demucs?'Separate stems':'Split sound';
       $('split').disabled=buffer!==original;
       stemMenu.disabled=!isolated;
+      if(!isolated)suggestParts();
     }
   }
 };

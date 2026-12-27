@@ -53,12 +53,12 @@ def test_stem_request(studio, monkeypatch):
 
     monkeypatch.setattr(webapp.subprocess, "run", run)
     headers = {"Origin": f"http://127.0.0.1:{studio.port}", "X-LiveSynth": "1"}
-    studio.request("POST", "/stems", bytes(30 * 48000 * 8), headers)
+    studio.request("POST", "/stems", bytes(120 * 48000 * 8), headers)
     response = studio.getresponse()
     assert response.status == 200
-    assert len(response.read()) == 6 * 30 * 48000 * 4
+    assert len(response.read()) == 6 * 120 * 48000 * 4
     with pytest.raises(ValueError):
-        webapp.isolate(bytes(30 * 48000 * 8 + 8))
+        webapp.isolate(bytes(120 * 48000 * 8 + 8))
     with pytest.raises(ValueError):
         webapp.isolate(bytes(128))
 
@@ -70,8 +70,8 @@ def test_stereo_import(studio, monkeypatch):
     import soundfile as sf
 
     def clip(url, start, *, duration, stereo):
-        assert start == 4 and duration == 30 and stereo
-        return np.zeros((1440000, 2), dtype=np.float32), 48000
+        assert start == 4 and duration == 120 and stereo
+        return np.zeros((5760000, 2), dtype=np.float32), 48000
 
     monkeypatch.setattr(youtube, "reference", clip)
     headers = {"Origin": f"http://127.0.0.1:{studio.port}", "X-LiveSynth": "1"}
@@ -79,4 +79,4 @@ def test_stereo_import(studio, monkeypatch):
     response = studio.getresponse()
     assert response.status == 200
     info = sf.info(io.BytesIO(response.read()))
-    assert info.duration == 30 and info.channels == 2
+    assert info.duration == 120 and info.channels == 2

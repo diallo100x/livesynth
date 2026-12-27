@@ -5,7 +5,7 @@ import numpy as np
 
 SOURCES = ("drums", "bass", "other", "vocals", "guitar", "piano")
 RATE = 48000
-MAX_FRAMES = RATE * 30
+MAX_FRAMES = RATE * 120
 
 
 def separate(audio):
@@ -33,7 +33,7 @@ def separate(audio):
 def main():
     data = sys.stdin.buffer.read(MAX_FRAMES * 8 + 1)
     if len(data) % 8 or not RATE * 8 // 4 <= len(data) <= MAX_FRAMES * 8:
-        raise ValueError("Select between 0.25 and 30 seconds for stem separation.")
+        raise ValueError("Select between 0.25 and 120 seconds for stem separation.")
     audio = np.frombuffer(data, "<f4").reshape(2, -1)
     if not np.isfinite(audio).all() or np.abs(audio).max() > 32:
         raise ValueError("Invalid audio.")

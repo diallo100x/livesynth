@@ -1,5 +1,5 @@
 'use strict';
-const maxSelection=30;
+const maxSelection=120;
 const engine=document.body.dataset.engine;
 const host='http://127.0.0.1:7860/';
 const repo='https://github.com/diallo100x/livesynth#web-studio';
@@ -34,7 +34,7 @@ if(engine){
 }
 const localLink='<p><a href="'+host+'" target="_blank" rel="noopener">Open self-hosted studio</a> · <a href="'+repo+'" target="_blank" rel="noopener">Setup guide</a></p>';
 $('mode').onclick=$('about').onclick=()=>dialog('Using LiveSynth',
-  '<p>Pick a sound or import an isolated note. Drag the amber markers to select a clip, set its root note and play the keyboard.</p><p>Export the selected audio as a WAV or map it across the keys as a sampled instrument. Attack and release shape playback. Volume controls monitoring.</p>'+
+  '<p>Import up to 96 MB. The studio uses the first two minutes. Choose a suggested stem, listen, then build one instrument at a time. Export the kit before changing recordings. Drag the amber markers to select a clip, set its root note and play the keyboard.</p><p>Export the selected audio as a WAV or map it across the keys as a sampled instrument. Attack and release shape playback. Volume controls monitoring.</p>'+
   (engine?'<p>This server runs on this Mac. YouTube needs yt-dlp and FFmpeg. Neural rendering generates a multisampled instrument from a preset'+(engine==='full'?' or recording.':' here. Install the full Python package for neural cloning of uploaded audio.')+'</p><a href="'+repo+'">Setup guide</a>':
   '<p>Browser studio keeps your recordings on this device. For YouTube and neural rendering, run LiveSynth on your computer and open it there.</p>'+localLink));
 function controls(){
@@ -109,7 +109,14 @@ $('stop').onclick=stop;
 function trigger(key,n,el){
   if(!buffer||active.has(key))return;
   const ac=context(),src=ac.createBufferSource(),gain=ac.createGain(),t=ac.currentTime;
-  src.buffer=buffer;src.playbackRate.value=2**((n-Number($('root').value))/12);
+  const instrument=key!=='preview'&&currentKit();
+  const zone=instrument&&zoneFor(instrument,n);
+  if(instrument&&!zone)return;
+  if(zone){
+    src.buffer=ac.createBuffer(1,zone.samples.length,48000);
+    src.buffer.copyToChannel(zone.samples,0);
+  }else src.buffer=buffer;
+  src.playbackRate.value=2**((n-(zone?zone.root:Number($('root').value)))/12);
   src.connect(gain).connect(ac.destination);
   gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(+$('volume').value/100,t+Number($('attack').value)/1000);
   const v={src,gain,el,t};voices.add(v);active.set(key,v);el?.classList.add('on');
@@ -118,7 +125,7 @@ function trigger(key,n,el){
     if(active.get(key)===v){active.delete(key);el?.classList.remove('on')}
     if(preview===v){preview=null;$('play').textContent='▶';$('cursor').style.display='none'}
   };
-  src.start(t,start,end-start);return v;
+  if(zone)src.start(t);else src.start(t,start,end-start);return v;
 }
 function release(key){
   const v=active.get(key);if(!v)return;
@@ -153,6 +160,14 @@ function keyboard(){
     key.onpointerdown=e=>{key.setPointerCapture(e.pointerId);trigger(e.pointerId,n,key)};
     key.onlostpointercapture=e=>release(e.pointerId);
     key.onclick=e=>{if(e.detail===0){trigger('tap',n,key);setTimeout(()=>release('tap'),400)}};
+    if(currentKit()){
+      const z=zoneFor(currentKit(),n);
+      key.disabled=!z;
+      if(z){
+        key.title+=' · '+z.kind+' · '+(z.synthetic?'blended':'sampled')+' '+note(z.root);
+        if(n===z.root)key.classList.add(z.synthetic?'blend':'recorded');
+      }
+    }
     $('keys').append(key);
   }
   $('up').disabled=base>=84;$('down').disabled=base<=0;
@@ -168,12 +183,12 @@ async function load(promise,name,id='custom'){
   const token=++request;stop();$('split').disabled=stemMenu.disabled=true;message('Loading sound…');
   try{
     const raw=await promise;
-    if(raw.byteLength>32000000)throw Error('Choose a file under 32 MB.');
+    if(raw.byteLength>96000000)throw Error('Choose a file under 96 MB.');
     const offline=new OfflineAudioContext(1,1,48000);
     const audio=await offline.decodeAudioData(raw);
     if(token!==request)return;
     if(audio.duration<.02)throw Error('Choose a longer clip.');
-    const length=Math.min(audio.length,48000*60);
+    const length=Math.min(audio.length,48000*maxSelection);
     buffer=offline.createBuffer(1,length,48000);
     const dest=buffer.getChannelData(0);
     for(let c=0;c<audio.numberOfChannels;c++){
@@ -188,7 +203,9 @@ async function load(promise,name,id='custom'){
     }else picker.querySelector('[value=custom]')?.remove();
     picker.value=id;$('root').value=60;
     $('source').textContent=name;$('sampleInfo').textContent='48 kHz · Mono';
-    trim(0,maxSelection);message(id==='custom'?'Select up to 30 seconds from the first minute. Set the root note to match the recording.':'');
+    trim(0,maxSelection);resetKit();
+    if(id==='custom'&&$('auto').checked&&end>=.25)separate(true);
+    message(audio.duration>120?'Loaded the first two minutes.':'');
   }catch(e){if(token===request){picker.value=isolated?.id||loaded;$('split').disabled=!buffer||buffer!==original;stemMenu.disabled=!isolated;message(e.message)}}
 }
 picker.onchange=()=>{const id=picker.value;if(library[id])load(fetch(id+'.wav').then(r=>r.arrayBuffer()),library[id],id)};
@@ -196,7 +213,7 @@ picker.onchange();
 $('upload').onclick=()=>$('file').click();
 function upload(file){
   if(!file)return;
-  if(file.size>32000000)return message('Choose a file under 32 MB.');
+  if(file.size>96000000)return message('Choose a file under 96 MB.');
   load(file.arrayBuffer(),file.name.replace(/\.[^.]+$/,''));
 }
 $('file').onchange=e=>{upload(e.target.files[0]);e.target.value=''};
@@ -209,7 +226,7 @@ async function post(route,body,headers={}){
 }
 $('youtube').onclick=()=>{
   if(!engine)return dialog('YouTube import','<p>YouTube clips need the self-hosted server. Start it on your computer and open the local studio there. You can also import an audio file here.</p>'+localLink);
-  dialog('Import from YouTube','<form id="yt"><label>Video link<input id="url" type="url" required placeholder="https://youtu.be/…"></label><label>Start in seconds<input id="offset" type="number" value="0" min="0" step=".01" required></label><small>Use a video you have permission to sample. Up to 30 seconds will be imported.</small><button class="primary">Import clip</button></form>');
+  dialog('Import from YouTube','<form id="yt"><label>Video link<input id="url" type="url" required placeholder="https://youtu.be/…"></label><label>Start in seconds<input id="offset" type="number" value="0" min="0" step=".01" required></label><small>Use a video you have permission to sample. Up to 120 seconds will be imported.</small><button class="primary">Import clip</button></form>');
   $('yt').onsubmit=e=>{
     e.preventDefault();const url=$('url').value,start=+$('offset').value;
     $('modal').close();load(post('/youtube',JSON.stringify({url,start})),'YouTube clip');
@@ -218,6 +235,7 @@ $('youtube').onclick=()=>{
 $('save').onclick=()=>{
   if(!buffer)return message('Load a sample first.');
   stop();
+  if(currentKit())return exportKit([currentKit()]);
   const canRender=engine&&(loaded!=='custom'||engine==='full');
   dialog('Export instrument','<form id="exportForm"><label>File name<input required id="name" maxlength="60"></label>'+
     '<label>Format<select id="format"><option value="sf2">SoundFont (.sf2)</option><option value="sfz">SFZ + WAV (.zip)</option><option value="dna.json">DNA Reflection (.dna.json)</option><option value="playable.json">DNA Playable Comparison (.playable.json)</option><option value="wav">Selected audio (.wav)</option></select></label>'+
